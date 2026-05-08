@@ -1,0 +1,28 @@
+; Fibonacci(20), iterative:
+; a = 0, b = 1, i = 0, n = 20
+; while i < n:
+;   t = a + b
+;   a = b
+;   b = t
+;   i++
+; print a
+
+entry:
+    movi r0, 20      ; n
+    movi r1, 0       ; i
+    movi r2, 0       ; a
+    movi r3, 1       ; b
+    movi r4, 1       ; constant 1
+
+loop:
+    cmp r5, r1, r0   ; r5 = sign(i - n)
+    jz r5, done
+    add r6, r2, r3   ; t = a + b
+    mov r2, r3
+    mov r3, r6
+    add r1, r1, r4
+    jmp loop
+
+done:
+    print r2
+    halt
