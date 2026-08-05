@@ -1,4 +1,4 @@
-# UVM: Ultra-Light Virtual Machine
+ultra light virtual machine
 
 Dependency-free C++20 register VM with a custom binary format.
 
