@@ -1,4 +1,4 @@
-ultra light virtual machine
+# Ultra light virtual machine
 
 Dependency-free C++20 register VM with a custom binary format.
 
