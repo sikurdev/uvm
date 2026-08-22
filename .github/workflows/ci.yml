@@ -1,0 +1,139 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux GCC
+            os: ubuntu-latest
+            cc: gcc
+            cxx: g++
+          - name: Linux Clang
+            os: ubuntu-latest
+            cc: clang
+            cxx: clang++
+          - name: macOS AppleClang
+            os: macos-latest
+            cc: clang
+            cxx: clang++
+          - name: Windows MSVC
+            os: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure Unix
+        if: runner.os != 'Windows'
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
+        run: >-
+          cmake -S . -B build
+          -DCMAKE_BUILD_TYPE=Release
+          -DUVM_WARNINGS_AS_ERRORS=ON
+
+      - name: Configure Windows
+        if: runner.os == 'Windows'
+        run: >-
+          cmake -S . -B build -A x64
+          -DUVM_WARNINGS_AS_ERRORS=ON
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
+
+      - name: Install
+        run: cmake --install build --config Release --prefix stage
+
+      - name: Check installed tools on Unix
+        if: runner.os != 'Windows'
+        run: |
+          ./stage/bin/uvm --version
+          ./stage/bin/uasm --version
+          ./stage/bin/udis --version
+
+      - name: Check installed tools on Windows
+        if: runner.os == 'Windows'
+        run: |
+          ./stage/bin/uvm.exe --version
+          ./stage/bin/uasm.exe --version
+          ./stage/bin/udis.exe --version
+
+      - name: Configure installed-package consumer on Unix
+        if: runner.os != 'Windows'
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
+        run: >-
+          cmake -S tests/package_smoke -B build-consumer
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_PREFIX_PATH="${{ github.workspace }}/stage"
+
+      - name: Configure installed-package consumer on Windows
+        if: runner.os == 'Windows'
+        run: >-
+          cmake -S tests/package_smoke -B build-consumer -A x64
+          -DCMAKE_PREFIX_PATH="${{ github.workspace }}/stage"
+
+      - name: Build installed-package consumer
+        run: cmake --build build-consumer --config Release --parallel
+
+      - name: Run installed-package consumer
+        run: ctest --test-dir build-consumer -C Release --output-on-failure --no-tests=error
+
+  sanitize-and-fuzz:
+    name: Linux ASan, UBSan, libFuzzer
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CC: clang
+      CXX: clang++
+      ASAN_OPTIONS: halt_on_error=1:detect_leaks=1
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: >-
+          cmake -S . -B build-sanitize
+          -DCMAKE_BUILD_TYPE=Debug
+          -DUVM_ENABLE_SANITIZERS=ON
+          -DUVM_BUILD_FUZZERS=ON
+          -DUVM_WARNINGS_AS_ERRORS=ON
+
+      - name: Build
+        run: cmake --build build-sanitize --parallel
+
+      - name: Test
+        run: ctest --test-dir build-sanitize --output-on-failure --no-tests=error
+
+      - name: Prepare fuzz corpus
+        run: |
+          mkdir -p build-sanitize/fuzz-corpus
+          cp tests/fuzz_corpus/minimal build-sanitize/fuzz-corpus/truncated
+          ./build-sanitize/uasm examples/fib20.uasm build-sanitize/fuzz-corpus/fib20.uvm
+
+      - name: Decoder fuzz smoke test
+        run: ./build-sanitize/uvm_decode_fuzz -max_total_time=10 build-sanitize/fuzz-corpus
+
+      - name: Runtime fuzz smoke test
+        run: ./build-sanitize/uvm_runtime_fuzz -max_total_time=10 build-sanitize/fuzz-corpus

@@ -1,0 +1,16 @@
+/build*/
+/.cache/
+*.uvm
+*.bmp
+!docs/assets/*.bmp
+*.exe
+*.out
+*.o
+*.obj
+*.a
+*.lib
+*.dll
+*.dylib
+*.so
+.DS_Store
+Thumbs.db

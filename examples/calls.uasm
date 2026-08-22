@@ -1,0 +1,21 @@
+; Sum the integers from 1 through 10 inside a function.
+
+.entry start
+start:
+    movi r0, 10
+    call sum_to_n
+    print r1
+    halt
+
+sum_to_n:
+    push r2
+    movi r1, 0
+    movi r2, 1
+
+loop:
+    add r1, r1, r0
+    sub r0, r0, r2
+    jnz r0, loop
+
+    pop r2
+    ret

@@ -1,0 +1,18 @@
+; Draw an orange diagonal from the top-left to the bottom-right.
+; Run with: uvm --framebuffer diagonal.bmp diagonal.uvm
+
+.entry start
+start:
+    movi r0, 0           ; x
+    movi r1, 0           ; y
+    movi r2, 0xffffa500  ; AARRGGBB orange
+    movi r3, 128
+    movi r4, 1
+
+loop:
+    pixel r0, r1, r2
+    add r0, r0, r4
+    add r1, r1, r4
+    cmp r5, r0, r3
+    jnz r5, loop
+    halt

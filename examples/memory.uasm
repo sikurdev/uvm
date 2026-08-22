@@ -1,0 +1,13 @@
+; Initialize RAM with .data, then update and print the first cell.
+
+.entry start
+start:
+    movi r0, 0
+    load r1, [r0]
+    movi r2, 2
+    mul r1, r1, r2
+    store r1, [r0]
+    print r1
+    halt
+
+.data 21
