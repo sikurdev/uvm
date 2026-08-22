@@ -1,0 +1,35 @@
+; Render a 128x128 RGB pattern using integer and bitwise instructions.
+; Run with: uvm --framebuffer pattern.bmp pattern.uvm
+
+.entry start
+start:
+    movi r0, 0           ; x
+    movi r1, 0           ; y
+    movi r3, 128         ; framebuffer size
+    movi r4, 1
+    movi r5, 8           ; green shift
+    movi r6, 16          ; red shift
+    movi r7, 0xff000000  ; opaque alpha
+
+row:
+    movi r0, 0
+
+column:
+    shl r12, r0, r4      ; scale x to 0..254
+    shl r13, r1, r4      ; scale y to 0..254
+    shl r8, r12, r6      ; red = scaled x
+    shl r9, r13, r5      ; green = scaled y
+    xor r10, r12, r13    ; blue = scaled x xor scaled y
+    or r2, r7, r8
+    or r2, r2, r9
+    or r2, r2, r10
+    pixel r0, r1, r2
+
+    add r0, r0, r4
+    cmp r11, r0, r3
+    jnz r11, column
+
+    add r1, r1, r4
+    cmp r11, r1, r3
+    jnz r11, row
+    halt
